@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Azure File Processor - Dashboard</title>
+    <style>
+        :root {
+            --primary: #002050;
+            --secondary: #00A4EF;
+            --bg: #F4F7F9;
+            --accent: #00D1C1;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--primary); margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h1 { border-bottom: 3px solid var(--secondary); padding-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        tr:hover { background: #f9f9f9; }
+        .status { padding: 5px 10px; border-radius: 20px; font-size: 0.8em; background: var(--accent); color: white; font-weight: bold; }
+        .refresh-btn { background: var(--secondary); color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; float: right; font-weight: bold; transition: 0.3s; min-width: 150px; }
+        .refresh-btn:hover { background: var(--primary); }
+        .refresh-btn:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Butona bir ID ekledik -->
+        <button id="btnRefresh" class="refresh-btn" onclick="loadData()">Verileri Yenile</button>
+        <h1><span>☁️</span> Azure Cloud File Dashboard</h1>
+        <p>İşlenen dosyalar anlık olarak Cosmos DB'den çekilmektedir.</p>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>Dosya Adı</th>
+                    <th>Boyut (Byte)</th>
+                    <th>Tür</th>
+                    <th>İşlem Zamanı</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody id="fileTable">
+                <tr><td colspan="5">Yükleniyor...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function loadData() {
+            const tableBody = document.getElementById('fileTable');
+            const btn = document.getElementById('btnRefresh');
+            
+            // Görsel Geri Bildirim: Butonu devre dışı bırak ve metni değiştir
+            btn.disabled = true;
+            btn.innerText = 'Güncelleniyor...';
+            
+            try {
+                // URL'nin sonuna ?t=... ekleyerek tarayıcının eski veriyi (cache) getirmesini engelliyoruz
+                const response = await fetch('https://azure-cloudnative-fileprocessor-c6dqayhhb7c5bbf6.germanywestcentral-01.azurewebsites.net/api/GetProcessedFiles?t=' + new Date().getTime());
+                
+                if (!response.ok) throw new Error('Sunucu hatası: ' + response.status);
+
+                const data = await response.json();
+                
+                tableBody.innerHTML = '';
+
+                if (!data || data.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="5">Henüz işlenmiş dosya bulunamadı.</td></tr>';
+                } else {
+                    data.forEach(file => {
+                        tableBody.innerHTML += `
+                            <tr>
+                                <td><strong>${file.dosyaAdi || 'İsimsiz'}</strong></td>
+                                <td>${file.boyut || 0}</td>
+                                <td>${file.tur || '-'}</td>
+                                <td>${file.islemZamani ? new Date(file.islemZamani).toLocaleString('tr-TR') : '-'}</td>
+                                <td><span class="status">İşlendi</span></td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (err) {
+                console.error('Hata:', err);
+                tableBody.innerHTML = `<tr><td colspan="5" style="color:red;">Veri çekilemedi. Hata: ${err.message}</td></tr>`;
+            } finally {
+                // İşlem bitince butonu eski haline getir
+                btn.disabled = false;
+                btn.innerText = 'Verileri Yenile';
+            }
+        }
+
+        // Sayfa yüklendiğinde ilk veriyi çek
+        loadData();
+    </script>
+</body>
+</html>
